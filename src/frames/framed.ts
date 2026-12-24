@@ -3,12 +3,14 @@ import {
   CARD_BORDER,
   CARD_PADDING,
   CARD_RADIUS,
+  CARD_SHADOW,
   FRAME_PADDING,
   OG_HEIGHT,
   OG_WIDTH,
   h,
   type VNode,
 } from "../kit/tokens.js";
+import { getFrameColor } from "../kit/brandHeader.js";
 import type { EcosystemEntry } from "../kit/ecosystem.js";
 
 export function framedFrame(entry: EcosystemEntry, content: VNode): VNode {
@@ -16,10 +18,10 @@ export function framedFrame(entry: EcosystemEntry, content: VNode): VNode {
     "div",
     {
       style: {
-        width: `${OG_WIDTH}px`,
         height: `${OG_HEIGHT}px`,
+        width: `${OG_WIDTH}px`,
         display: "flex",
-        backgroundColor: entry.c3Hex,
+        backgroundColor: getFrameColor(entry),
         padding: FRAME_PADDING,
         fontFamily: "Plus Jakarta Sans",
       },
@@ -28,14 +30,14 @@ export function framedFrame(entry: EcosystemEntry, content: VNode): VNode {
       "div",
       {
         style: {
-          width: "100%",
-          height: "100%",
           display: "flex",
           flexDirection: "column",
           justifyContent: "space-between",
-          backgroundColor: CARD_BG,
+          flex: 1,
           borderRadius: CARD_RADIUS,
+          backgroundColor: CARD_BG,
           border: CARD_BORDER,
+          boxShadow: CARD_SHADOW,
           padding: CARD_PADDING,
         },
       },

@@ -7,8 +7,7 @@ import {
 } from "./tokens.js";
 import { getEntry, type EcosystemEntry } from "./ecosystem.js";
 
-const ALLOWED_IMAGE_HOSTNAME = "assets.satisium.com";
-const ALLOWED_IMAGE_EXT = /\.(png|jpg|jpeg|webp)$/i;
+const RELATIVE_IMAGE_PATH_RE = /^[a-zA-Z0-9/_\-.]+\.(png|jpg|jpeg|webp)$/;
 
 export interface ValidatedOgRequest {
   product: string;
@@ -33,48 +32,33 @@ function sanitizeText(raw: string | null, maxLen: number): string | undefined {
   return cleaned.length > maxLen ? `${cleaned.slice(0, maxLen - 1).trimEnd()}…` : cleaned;
 }
 
-export function validateImageUrl(
+export function validateImagePath(
   raw: string | null,
 ): { ok: true; url?: string } | { ok: false; error: string } {
   if (!raw || !raw.trim()) return { ok: true };
   const trimmed = raw.trim();
 
   if (
+    trimmed.includes("://") ||
+    trimmed.startsWith("//") ||
+    trimmed.startsWith("/") ||
     trimmed.includes("\\") ||
     trimmed.includes("..") ||
-    trimmed.toLowerCase().includes("%2e%2e") ||
-    trimmed.toLowerCase().includes("%5c")
+    trimmed.toLowerCase().includes("%2e") ||
+    trimmed.toLowerCase().includes("%5c") ||
+    !RELATIVE_IMAGE_PATH_RE.test(trimmed)
   ) {
-    return { ok: false, error: "Image URL contains forbidden characters." };
+    return {
+      ok: false,
+      error: "Image must be a relative path on assets.satisium.com (e.g. ease/readme/ease-app-dark.png).",
+    };
   }
 
-  let parsed: URL;
-  try {
-    parsed = new URL(trimmed);
-  } catch {
-    return { ok: false, error: "Invalid image URL." };
+  const resolved = new URL(`${ALLOWED_IMAGE_ORIGIN}/${trimmed}`);
+  if (resolved.protocol !== "https:" || resolved.origin !== ALLOWED_IMAGE_ORIGIN) {
+    return { ok: false, error: "Invalid resolved image origin." };
   }
-
-  if (parsed.protocol !== "https:") {
-    return { ok: false, error: "Image URL must use https: protocol." };
-  }
-  if (parsed.hostname !== ALLOWED_IMAGE_HOSTNAME || parsed.origin !== ALLOWED_IMAGE_ORIGIN) {
-    return { ok: false, error: `Image URL origin must be ${ALLOWED_IMAGE_ORIGIN}.` };
-  }
-  if (parsed.port !== "") {
-    return { ok: false, error: "Image URL must not specify a custom port." };
-  }
-  if (parsed.username || parsed.password) {
-    return { ok: false, error: "Image URL must not include credentials." };
-  }
-  if (parsed.search || parsed.hash) {
-    return { ok: false, error: "Image URL must not include query strings or fragments." };
-  }
-  if (parsed.pathname.includes("..") || !ALLOWED_IMAGE_EXT.test(parsed.pathname)) {
-    return { ok: false, error: "Image URL must point to a .png, .jpg, .jpeg, or .webp asset." };
-  }
-
-  return { ok: true, url: parsed.toString() };
+  return { ok: true, url: resolved.toString() };
 }
 
 export function validateOgRequest(
@@ -108,7 +92,7 @@ export function validateOgRequest(
     frame = rawFrame.trim() as OgFrame;
   }
 
-  const imgCheck = validateImageUrl(searchParams.get("image"));
+  const imgCheck = validateImagePath(searchParams.get("image"));
   if (!imgCheck.ok) {
     return { ok: false, status: 400, error: imgCheck.error };
   }

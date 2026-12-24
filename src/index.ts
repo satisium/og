@@ -10,10 +10,9 @@ const PREVIEW_URLS = [
   "/v1/ease/home.png",
   "/v1/ui/home.png",
   "/v1/marketplace/home.png",
-  "/v1/ease/detail.png?title=Cubic-Bezier%20Playground&meta=CSS%20linear()%20%C2%B7%20Tailwind%20v4%20%C2%B7%20GSAP",
+  "/v1/ease/detail.png?eyebrow=Tool&title=Cubic-Bezier%20Playground&meta=CSS%20linear()",
   "/v1/ease/editorial.png?eyebrow=Changelog&title=Ease%20v1.3%20Spring%20Physics&meta=Dec%202026",
-  "/v1/ui/detail.png?title=49%20Motion%20Components&meta=React%20%C2%B7%20GSAP%20%C2%B7%20R3F%20%C2%B7%20MIT",
-  "/v1/ease/home.png?frame=split&image=https://assets.satisium.com/ease/readme/ease-app-dark.png",
+  "/v1/ease/home.png?frame=split&image=ease/readme/ease-app-dark.png",
 ];
 
 function jsonResponse(status: number, body: Record<string, unknown>): Response {
@@ -61,7 +60,7 @@ function previewHtml(): string {
 </head>
 <body>
   <h1>Satisium OG Preview Grid (v1)</h1>
-  <p>Visual contact sheet for OG-DESIGN-4 sign-off. Budget: 1200x630 PNG &lt; 250 KB.</p>
+  <p>Visual contact sheet for OG-DESIGN-4 sign-off. Budget: 1200x630 PNG, 15 KB–250 KB.</p>
   <div class="grid">${cards}</div>
   <script>
     for (const img of document.querySelectorAll('img[data-url]')) {
@@ -71,8 +70,8 @@ function previewHtml(): string {
         const blob = await r.blob();
         const kb = (blob.size / 1024).toFixed(1);
         const dims = img.naturalWidth && img.naturalHeight ? img.naturalWidth + 'x' + img.naturalHeight : 'pending';
-        const ok = blob.size < 256000;
-        meta.textContent = 'HTTP ' + r.status + ' · ' + kb + ' KB (' + blob.size + ' B) · ' + dims + (ok ? ' · OK' : ' · OVER 250 KB');
+        const ok = blob.size > 15360 && blob.size < 256000;
+        meta.textContent = 'HTTP ' + r.status + ' · ' + kb + ' KB (' + blob.size + ' B) · ' + dims + (ok ? ' · OK' : ' · CHECK SIZE');
         meta.className = 'meta ' + (ok && r.ok ? 'ok' : 'warn');
       }).catch((e) => { meta.textContent = 'ERR: ' + e.message; meta.className = 'meta warn'; });
     }

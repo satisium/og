@@ -4,18 +4,17 @@ import type { ValidatedOgRequest } from "../kit/validate.js";
 
 export function editorialTemplate(req: ValidatedOgRequest, iconDataUri: string | null): VNode {
   const { entry } = req;
-  const isSplit = req.frame === "split";
   const title = req.title ?? getDisplayName(entry);
 
   return h(
     "div",
     {
       style: {
-        width: "100%",
-        height: "100%",
         display: "flex",
         flexDirection: "column",
         justifyContent: "space-between",
+        width: "100%",
+        height: "100%",
       },
     },
     brandHeader(entry, iconDataUri, req.eyebrow),
@@ -25,15 +24,16 @@ export function editorialTemplate(req: ValidatedOgRequest, iconDataUri: string |
         style: {
           display: "flex",
           flexDirection: "column",
-          gap: "14px",
+          gap: "16px",
+          width: "100%",
         },
       },
       h(
-        "div",
+        "span",
         {
           style: {
             color: TEXT_PRIMARY,
-            fontSize: isSplit ? "42px" : "52px",
+            fontSize: "52px",
             fontWeight: 700,
             lineHeight: 1.1,
             letterSpacing: "-0.03em",
@@ -41,29 +41,16 @@ export function editorialTemplate(req: ValidatedOgRequest, iconDataUri: string |
         },
         title,
       ),
-      req.tagline
-        ? h(
-            "div",
-            {
-              style: {
-                color: TEXT_MUTED,
-                fontSize: isSplit ? "22px" : "26px",
-                fontWeight: 500,
-                lineHeight: 1.35,
-              },
-            },
-            req.tagline,
-          )
-        : null,
       req.meta
         ? h(
-            "div",
+            "span",
             {
               style: {
                 color: TEXT_MUTED,
-                fontSize: "20px",
+                fontSize: "26px",
                 fontWeight: 500,
                 lineHeight: 1.2,
+                letterSpacing: "-0.01em",
               },
             },
             req.meta,

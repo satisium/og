@@ -1,16 +1,16 @@
 import {
-  BORDER_SUBTLE,
   CARD_BG,
   CARD_BORDER,
   CARD_RADIUS,
+  CARD_SHADOW,
   FRAME_PADDING,
   OG_HEIGHT,
   OG_WIDTH,
-  SURFACE_BG,
   TEXT_MUTED,
   h,
   type VNode,
 } from "../kit/tokens.js";
+import { getFrameColor } from "../kit/brandHeader.js";
 import type { EcosystemEntry } from "../kit/ecosystem.js";
 
 export function splitFrame(
@@ -18,48 +18,31 @@ export function splitFrame(
   content: VNode,
   previewImageDataUri: string | null,
 ): VNode {
-  const rightPanel = previewImageDataUri
-    ? h(
-        "div",
-        {
-          style: {
-            width: "460px",
-            height: "100%",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            backgroundColor: SURFACE_BG,
-            borderRadius: "16px",
-            border: `1px solid ${BORDER_SUBTLE}`,
-            overflow: "hidden",
-            padding: "12px",
-          },
-        },
-        h("img", {
+  const rightColumn = h(
+    "div",
+    {
+      style: {
+        width: "480px",
+        height: "100%",
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        overflow: "hidden",
+        borderRadius: "16px",
+        backgroundColor: "#121113",
+      },
+    },
+    previewImageDataUri
+      ? h("img", {
           src: previewImageDataUri,
           style: {
             width: "100%",
             height: "100%",
             objectFit: "contain",
           },
-        }),
-      )
-    : h(
-        "div",
-        {
-          style: {
-            width: "460px",
-            height: "100%",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            backgroundColor: SURFACE_BG,
-            borderRadius: "16px",
-            border: `1px solid ${BORDER_SUBTLE}`,
-          },
-        },
-        h(
-          "div",
+        })
+      : h(
+          "span",
           {
             style: {
               color: TEXT_MUTED,
@@ -69,16 +52,16 @@ export function splitFrame(
           },
           entry.domain,
         ),
-      );
+  );
 
   return h(
     "div",
     {
       style: {
-        width: `${OG_WIDTH}px`,
         height: `${OG_HEIGHT}px`,
+        width: `${OG_WIDTH}px`,
         display: "flex",
-        backgroundColor: entry.c3Hex,
+        backgroundColor: getFrameColor(entry),
         padding: FRAME_PADDING,
         fontFamily: "Plus Jakarta Sans",
       },
@@ -87,33 +70,32 @@ export function splitFrame(
       "div",
       {
         style: {
-          width: "100%",
-          height: "100%",
           display: "flex",
           flexDirection: "row",
-          justifyContent: "space-between",
-          alignItems: "stretch",
-          backgroundColor: CARD_BG,
+          alignItems: "center",
+          flex: 1,
+          gap: "40px",
           borderRadius: CARD_RADIUS,
+          backgroundColor: CARD_BG,
           border: CARD_BORDER,
-          padding: "48px 56px",
-          gap: "36px",
+          boxShadow: CARD_SHADOW,
+          padding: "56px",
         },
       },
       h(
         "div",
         {
           style: {
-            flex: "1",
+            flex: 1,
+            height: "100%",
             display: "flex",
             flexDirection: "column",
             justifyContent: "space-between",
-            padding: "16px 0",
           },
         },
         content,
       ),
-      rightPanel,
+      rightColumn,
     ),
   );
 }

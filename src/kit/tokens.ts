@@ -1,18 +1,19 @@
 export const OG_WIDTH = 1200;
 export const OG_HEIGHT = 630;
 export const MAX_OG_BYTES = 250 * 1024;
+export const MIN_OG_BYTES = 15 * 1024;
 
 export const FRAME_PADDING = "40px";
 export const CARD_BG = "#090809";
 export const CARD_RADIUS = "32px";
 export const CARD_BORDER = "4px solid rgba(255, 255, 255, 0.25)";
+export const CARD_SHADOW = "0 20px 40px rgba(0, 0, 0, 0.8)";
 export const CARD_PADDING = "64px";
 
-export const SURFACE_BG = "#121113";
-export const BORDER_SUBTLE = "rgba(255, 255, 255, 0.12)";
-export const TEXT_PRIMARY = "#F8F8F8";
-export const TEXT_MUTED = "#8F8F8F";
-export const BRAND_VERMILLION = "#F2470C";
+export const TEXT_PRIMARY = "#f8f8f8";
+export const TEXT_MUTED = "#8f8f8f";
+export const BRAND_VERMILLION = "#f2470c";
+export const MARKETPLACE_OCHRE = "#DDA13A";
 export const ORG_DEFAULT_TAGLINE = "Everything is Code. Context is Premium.";
 
 export const ALLOWED_TYPES = ["home", "detail", "editorial"] as const;
