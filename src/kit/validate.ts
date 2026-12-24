@@ -7,6 +7,9 @@ import {
 } from "./tokens.js";
 import { getEntry, type EcosystemEntry } from "./ecosystem.js";
 
+const ALLOWED_IMAGE_HOSTNAME = "assets.satisium.com";
+const ALLOWED_IMAGE_EXT = /\.(png|jpg|jpeg|webp)$/i;
+
 export interface ValidatedOgRequest {
   product: string;
   entry: EcosystemEntry;
@@ -30,13 +33,19 @@ function sanitizeText(raw: string | null, maxLen: number): string | undefined {
   return cleaned.length > maxLen ? `${cleaned.slice(0, maxLen - 1).trimEnd()}…` : cleaned;
 }
 
-function validateImageUrl(raw: string | null): { ok: true; url?: string } | { ok: false; error: string } {
+export function validateImageUrl(
+  raw: string | null,
+): { ok: true; url?: string } | { ok: false; error: string } {
   if (!raw || !raw.trim()) return { ok: true };
   const trimmed = raw.trim();
 
-  // Check for explicit traversal before URL normalization removes it.
-  if (trimmed.includes("..") || trimmed.toLowerCase().includes("%2e%2e")) {
-    return { ok: false, error: "Image path traversal ('..') is forbidden." };
+  if (
+    trimmed.includes("\\") ||
+    trimmed.includes("..") ||
+    trimmed.toLowerCase().includes("%2e%2e") ||
+    trimmed.toLowerCase().includes("%5c")
+  ) {
+    return { ok: false, error: "Image URL contains forbidden characters." };
   }
 
   let parsed: URL;
@@ -49,14 +58,20 @@ function validateImageUrl(raw: string | null): { ok: true; url?: string } | { ok
   if (parsed.protocol !== "https:") {
     return { ok: false, error: "Image URL must use https: protocol." };
   }
-  if (parsed.origin !== ALLOWED_IMAGE_ORIGIN) {
+  if (parsed.hostname !== ALLOWED_IMAGE_HOSTNAME || parsed.origin !== ALLOWED_IMAGE_ORIGIN) {
     return { ok: false, error: `Image URL origin must be ${ALLOWED_IMAGE_ORIGIN}.` };
+  }
+  if (parsed.port !== "") {
+    return { ok: false, error: "Image URL must not specify a custom port." };
   }
   if (parsed.username || parsed.password) {
     return { ok: false, error: "Image URL must not include credentials." };
   }
-  if (parsed.pathname.includes("..")) {
-    return { ok: false, error: "Image path traversal ('..') is forbidden." };
+  if (parsed.search || parsed.hash) {
+    return { ok: false, error: "Image URL must not include query strings or fragments." };
+  }
+  if (parsed.pathname.includes("..") || !ALLOWED_IMAGE_EXT.test(parsed.pathname)) {
+    return { ok: false, error: "Image URL must point to a .png, .jpg, .jpeg, or .webp asset." };
   }
 
   return { ok: true, url: parsed.toString() };

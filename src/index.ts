@@ -8,12 +8,12 @@ import { renderOgPng } from "./render.js";
 const PREVIEW_URLS = [
   "/v1/satisium/home.png",
   "/v1/ease/home.png",
-  "/v1/ease/detail.png?title=Cubic-Bezier%20Playground&meta=CSS%20linear()%20%C2%B7%20Tailwind%20v4%20%C2%B7%20GSAP",
-  "/v1/ease/editorial.png?eyebrow=Changelog&title=Ease%20v1.3%20Spring%20Physics&meta=Satisium%20%C2%B7%20Dec%202026",
-  "/v1/ease/home.png?frame=split&image=https://assets.satisium.com/ease/readme/ease-app-dark.png",
   "/v1/ui/home.png",
-  "/v1/ui/detail.png?title=49%20Motion%20Components&meta=React%20%C2%B7%20GSAP%20%C2%B7%20R3F%20%C2%B7%20MIT",
   "/v1/marketplace/home.png",
+  "/v1/ease/detail.png?title=Cubic-Bezier%20Playground&meta=CSS%20linear()%20%C2%B7%20Tailwind%20v4%20%C2%B7%20GSAP",
+  "/v1/ease/editorial.png?eyebrow=Changelog&title=Ease%20v1.3%20Spring%20Physics&meta=Dec%202026",
+  "/v1/ui/detail.png?title=49%20Motion%20Components&meta=React%20%C2%B7%20GSAP%20%C2%B7%20R3F%20%C2%B7%20MIT",
+  "/v1/ease/home.png?frame=split&image=https://assets.satisium.com/ease/readme/ease-app-dark.png",
 ];
 
 function jsonResponse(status: number, body: Record<string, unknown>): Response {
@@ -123,25 +123,35 @@ export default {
     const cacheKey = new Request(url.toString(), { method: "GET" });
     if (cache) {
       const hit = await cache.match(cacheKey);
-      if (hit) return hit;
+      if (hit) {
+        return request.method === "HEAD"
+          ? new Response(null, { status: hit.status, headers: hit.headers })
+          : hit;
+      }
     }
 
-    const fonts = buildFonts(mediumFont, boldFont);
-    const { png } = await renderOgPng(validated.value, fonts, fetchAsDataUri);
+    try {
+      const fonts = buildFonts(mediumFont, boldFont);
+      const { png } = await renderOgPng(validated.value, fonts, fetchAsDataUri);
 
-    const response = new Response(request.method === "HEAD" ? null : (png as unknown as BodyInit), {
-      status: 200,
-      headers: {
+      const headers = {
         "Content-Type": "image/png",
+        "Content-Length": String(png.byteLength),
         "Cache-Control": "public, max-age=86400, s-maxage=604800, stale-while-revalidate=86400",
         "X-Content-Type-Options": "nosniff",
-      },
-    });
+      };
 
-    if (cache && request.method === "GET") {
-      ctx.waitUntil(cache.put(cacheKey, response.clone()));
+      const fullResponse = new Response(png as unknown as BodyInit, { status: 200, headers });
+
+      if (cache) {
+        ctx.waitUntil(cache.put(cacheKey, fullResponse.clone()));
+      }
+
+      return request.method === "HEAD"
+        ? new Response(null, { status: 200, headers })
+        : fullResponse;
+    } catch {
+      return jsonResponse(500, { error: "Failed to render OG image." });
     }
-
-    return response;
   },
 };

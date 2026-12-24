@@ -1,7 +1,8 @@
 import { ALLOWED_IMAGE_ORIGIN } from "./tokens.js";
+import { validateImageUrl } from "./validate.js";
 
 const ALLOWED_CONTENT_TYPES = new Set(["image/png", "image/jpeg", "image/webp"]);
-const MAX_ASSET_BYTES = 2 * 1024 * 1024;
+export const MAX_ASSET_BYTES = 2 * 1024 * 1024;
 const TIMEOUT_MS = 4000;
 
 export type AssetLoader = (url: string) => Promise<string | null>;
@@ -16,27 +17,28 @@ function bytesToBase64(bytes: Uint8Array): string {
 }
 
 export async function fetchAsDataUri(url: string): Promise<string | null> {
-  let parsed: URL;
-  try {
-    parsed = new URL(url);
-  } catch {
-    return null;
-  }
-  if (parsed.protocol !== "https:" || parsed.origin !== ALLOWED_IMAGE_ORIGIN) {
-    return null;
-  }
+  const checked = validateImageUrl(url);
+  if (!checked.ok || !checked.url) return null;
+  if (new URL(checked.url).origin !== ALLOWED_IMAGE_ORIGIN) return null;
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {
-    const res = await fetch(parsed.toString(), {
+    const res = await fetch(checked.url, {
       signal: controller.signal,
+      redirect: "manual",
       headers: { Accept: "image/png,image/jpeg,image/webp" },
     });
-    if (!res.ok) return null;
+    if (res.status < 200 || res.status >= 300) return null;
 
     const rawCt = (res.headers.get("content-type") || "").split(";")[0]?.trim().toLowerCase() ?? "";
     if (!ALLOWED_CONTENT_TYPES.has(rawCt)) return null;
+
+    const declaredLen = res.headers.get("content-length");
+    if (declaredLen !== null) {
+      const parsedLen = Number(declaredLen);
+      if (Number.isFinite(parsedLen) && parsedLen > MAX_ASSET_BYTES) return null;
+    }
 
     const buf = new Uint8Array(await res.arrayBuffer());
     if (buf.byteLength === 0 || buf.byteLength > MAX_ASSET_BYTES) return null;

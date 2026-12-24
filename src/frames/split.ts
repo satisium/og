@@ -1,6 +1,9 @@
 import {
   BORDER_SUBTLE,
   CARD_BG,
+  CARD_BORDER,
+  CARD_RADIUS,
+  FRAME_PADDING,
   OG_HEIGHT,
   OG_WIDTH,
   SURFACE_BG,
@@ -20,7 +23,7 @@ export function splitFrame(
         "div",
         {
           style: {
-            width: "480px",
+            width: "460px",
             height: "100%",
             display: "flex",
             alignItems: "center",
@@ -29,6 +32,7 @@ export function splitFrame(
             borderRadius: "16px",
             border: `1px solid ${BORDER_SUBTLE}`,
             overflow: "hidden",
+            padding: "12px",
           },
         },
         h("img", {
@@ -36,7 +40,7 @@ export function splitFrame(
           style: {
             width: "100%",
             height: "100%",
-            objectFit: "cover",
+            objectFit: "contain",
           },
         }),
       )
@@ -44,35 +48,22 @@ export function splitFrame(
         "div",
         {
           style: {
-            width: "480px",
+            width: "460px",
             height: "100%",
             display: "flex",
-            flexDirection: "column",
             alignItems: "center",
             justifyContent: "center",
             backgroundColor: SURFACE_BG,
             borderRadius: "16px",
             border: `1px solid ${BORDER_SUBTLE}`,
-            gap: "12px",
           },
         },
         h(
           "div",
           {
             style: {
-              width: "56px",
-              height: "6px",
-              borderRadius: "999px",
-              backgroundColor: entry.c3Hex,
-            },
-          },
-        ),
-        h(
-          "div",
-          {
-            style: {
               color: TEXT_MUTED,
-              fontSize: "18px",
+              fontSize: "20px",
               fontWeight: 500,
             },
           },
@@ -88,7 +79,7 @@ export function splitFrame(
         height: `${OG_HEIGHT}px`,
         display: "flex",
         backgroundColor: entry.c3Hex,
-        padding: "16px",
+        padding: FRAME_PADDING,
         fontFamily: "Plus Jakarta Sans",
       },
     },
@@ -99,42 +90,30 @@ export function splitFrame(
           width: "100%",
           height: "100%",
           display: "flex",
-          backgroundColor: entry.c2Hex,
-          padding: "10px",
-          borderRadius: "24px",
+          flexDirection: "row",
+          justifyContent: "space-between",
+          alignItems: "stretch",
+          backgroundColor: CARD_BG,
+          borderRadius: CARD_RADIUS,
+          border: CARD_BORDER,
+          padding: "48px 56px",
+          gap: "36px",
         },
       },
       h(
         "div",
         {
           style: {
-            width: "100%",
-            height: "100%",
+            flex: "1",
             display: "flex",
-            flexDirection: "row",
+            flexDirection: "column",
             justifyContent: "space-between",
-            alignItems: "stretch",
-            backgroundColor: CARD_BG,
-            borderRadius: "16px",
-            padding: "40px",
-            gap: "36px",
+            padding: "16px 0",
           },
         },
-        h(
-          "div",
-          {
-            style: {
-              flex: "1",
-              display: "flex",
-              flexDirection: "column",
-              justifyContent: "space-between",
-              padding: "12px 0",
-            },
-          },
-          content,
-        ),
-        rightPanel,
+        content,
       ),
+      rightPanel,
     ),
   );
 }

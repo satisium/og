@@ -1,10 +1,25 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { validateOgRequest } from "../src/kit/validate.js";
+import { fetchAsDataUri, MAX_ASSET_BYTES } from "../src/kit/assets.js";
+import { getEntry } from "../src/kit/ecosystem.js";
 import { buildFonts } from "../src/kit/fonts.js";
-import { MAX_OG_BYTES, OG_HEIGHT, OG_WIDTH } from "../src/kit/tokens.js";
+import {
+  CARD_BG,
+  CARD_BORDER,
+  CARD_PADDING,
+  CARD_RADIUS,
+  FRAME_PADDING,
+  MAX_OG_BYTES,
+  OG_HEIGHT,
+  OG_WIDTH,
+  ORG_DEFAULT_TAGLINE,
+} from "../src/kit/tokens.js";
+import { framedFrame } from "../src/frames/framed.js";
+import { homeTemplate } from "../src/templates/home.js";
+import { detailTemplate } from "../src/templates/detail.js";
 import { renderOgPng } from "../src/render.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -26,6 +41,10 @@ function readIhdr(png: Uint8Array): { width: number; height: number } {
     height: view.getUint32(20, false),
   };
 }
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 describe("validateOgRequest", () => {
   it("rejects unknown product with 404", () => {
@@ -56,6 +75,16 @@ describe("validateOgRequest", () => {
     if (!res.ok) expect(res.status).toBe(400);
   });
 
+  it("rejects host-spoofed subdomain assets.satisium.com.evil.com with 400", () => {
+    const res = validateOgRequest(
+      "ease",
+      "home",
+      new URLSearchParams("image=https://assets.satisium.com.evil.com/x.png"),
+    );
+    expect(res.ok).toBe(false);
+    if (!res.ok) expect(res.status).toBe(400);
+  });
+
   it("rejects http:// assets.satisium.com image URL with 400", () => {
     const res = validateOgRequest(
       "ease",
@@ -66,14 +95,37 @@ describe("validateOgRequest", () => {
     if (!res.ok) expect(res.status).toBe(400);
   });
 
-  it("rejects path traversal image URL with 400", () => {
+  it("rejects custom port, credentials, backslash, query string, and non-image extension", () => {
+    const bad = [
+      "https://assets.satisium.com:8443/ease/readme/ease-app-dark.png",
+      "https://user:pass@assets.satisium.com/ease/readme/ease-app-dark.png",
+      "https://assets.satisium.com\\evil.com/x.png",
+      "https://assets.satisium.com/ease/readme/ease-app-dark.png?foo=bar",
+      "https://assets.satisium.com/sponsors/manifest.json",
+      "https://assets.satisium.com/../secret.png",
+    ];
+    for (const url of bad) {
+      const res = validateOgRequest(
+        "ease",
+        "home",
+        new URLSearchParams(`image=${encodeURIComponent(url)}`),
+      );
+      expect(res.ok, `should reject ${url}`).toBe(false);
+      if (!res.ok) expect(res.status).toBe(400);
+    }
+  });
+
+  it("clamps overly long title and strips control chars", () => {
     const res = validateOgRequest(
       "ease",
-      "home",
-      new URLSearchParams("image=https://assets.satisium.com/../secret"),
+      "detail",
+      new URLSearchParams(`title=${encodeURIComponent("A\nB\t" + "X".repeat(120))}`),
     );
-    expect(res.ok).toBe(false);
-    if (!res.ok) expect(res.status).toBe(400);
+    expect(res.ok).toBe(true);
+    if (res.ok) {
+      expect(res.value.title!.length).toBeLessThanOrEqual(80);
+      expect(res.value.title).not.toMatch(/[\n\t]/);
+    }
   });
 
   it("accepts valid assets.satisium.com image URL", () => {
@@ -91,6 +143,86 @@ describe("validateOgRequest", () => {
   });
 });
 
+describe("fetchAsDataUri security guards", () => {
+  it("uses redirect: manual and rejects 302 redirects", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(null, { status: 302, headers: { location: "http://169.254.169.254/latest" } }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const out = await fetchAsDataUri("https://assets.satisium.com/ease/readme/ease-app-dark.png");
+    expect(out).toBeNull();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls[0]?.[1]?.redirect).toBe("manual");
+  });
+
+  it("rejects responses declaring Content-Length above MAX_ASSET_BYTES", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(new Uint8Array([1, 2, 3]), {
+        status: 200,
+        headers: {
+          "content-type": "image/png",
+          "content-length": String(MAX_ASSET_BYTES + 1),
+        },
+      }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const out = await fetchAsDataUri("https://assets.satisium.com/ease/readme/ease-app-dark.png");
+    expect(out).toBeNull();
+  });
+});
+
+describe("reference geometry & minimalism contract", () => {
+  it("framedFrame uses ONE solid outer color, 40px padding, 32px radius, 4px white/25 border, 64px inner padding", () => {
+    const ease = getEntry("ease")!;
+    const tree = framedFrame(ease, { type: "div", props: {} });
+    const outerStyle = tree.props.style as Record<string, unknown>;
+    expect(outerStyle.padding).toBe(FRAME_PADDING);
+    expect(outerStyle.backgroundColor).toBe(ease.c3Hex);
+
+    const inner = tree.props.children as { type: string; props: Record<string, unknown> };
+    const innerStyle = inner.props.style as Record<string, unknown>;
+    expect(innerStyle.backgroundColor).toBe(CARD_BG);
+    expect(innerStyle.borderRadius).toBe(CARD_RADIUS);
+    expect(innerStyle.border).toBe(CARD_BORDER);
+    expect(innerStyle.padding).toBe(CARD_PADDING);
+  });
+
+  it("homeTemplate uses 'A tool by Satisium' for products and hides defaultTagline", () => {
+    const easeReq = validateOgRequest("ease", "home", new URLSearchParams());
+    expect(easeReq.ok).toBe(true);
+    if (!easeReq.ok) return;
+    const json = JSON.stringify(homeTemplate(easeReq.value, null));
+    expect(json).toContain("Ease");
+    expect(json).toContain("A tool by");
+    expect(json).toContain("Satisium");
+    expect(json).not.toContain(easeReq.value.entry.defaultTagline);
+    expect(json).not.toContain("DESIGN");
+  });
+
+  it("homeTemplate normalizes SATISIUM -> Satisium and uses locked org tagline", () => {
+    const orgReq = validateOgRequest("satisium", "home", new URLSearchParams());
+    expect(orgReq.ok).toBe(true);
+    if (!orgReq.ok) return;
+    const json = JSON.stringify(homeTemplate(orgReq.value, null));
+    expect(json).toContain('"Satisium"');
+    expect(json).not.toContain('"SATISIUM"');
+    expect(json).toContain(ORG_DEFAULT_TAGLINE);
+  });
+
+  it("detailTemplate omits defaultTagline and pill border when not requested", () => {
+    const req = validateOgRequest("ease", "detail", new URLSearchParams("title=Curves&meta=CSS"));
+    expect(req.ok).toBe(true);
+    if (!req.ok) return;
+    const json = JSON.stringify(detailTemplate(req.value, null));
+    expect(json).toContain("Ease");
+    expect(json).toContain("Curves");
+    expect(json).not.toContain(req.value.entry.defaultTagline);
+    expect(json).not.toContain("999px");
+  });
+});
+
 describe("renderOgPng", () => {
   const cases: Array<{ label: string; product: string; type: string; query: string }> = [
     { label: "satisium/home", product: "satisium", type: "home", query: "" },
@@ -105,7 +237,7 @@ describe("renderOgPng", () => {
       label: "ease/editorial",
       product: "ease",
       type: "editorial",
-      query: "eyebrow=Changelog&title=Ease%20v1.3%20Spring%20Physics&meta=Satisium",
+      query: "eyebrow=Changelog&title=Ease%20v1.3%20Spring%20Physics&meta=Dec%202026",
     },
     {
       label: "ease/home (split)",
