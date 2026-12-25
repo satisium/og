@@ -20,28 +20,28 @@ interface ExportTarget {
   outPath: string;
 }
 
-// Canonical paths under satisium-assets/public/{scope}/og/v1/{name}.png
+// Canonical paths under satisium-assets/public/{scope}/og/v2/{name}.png
 const TARGETS: ExportTarget[] = [
-  { product: "ease", type: "home", query: "", outPath: "ease/og/v1/home.png" },
+  { product: "ease", type: "home", query: "", outPath: "ease/og/v2/home.png" },
   {
     product: "ease",
     type: "legal",
     query: "title=Privacy%20Policy&meta=Updated%20Dec%202026",
-    outPath: "ease/og/v1/privacy.png",
+    outPath: "ease/og/v2/privacy.png",
   },
   {
     product: "ease",
     type: "legal",
     query: "title=Terms%20of%20Service&meta=Updated%20Dec%202026",
-    outPath: "ease/og/v1/terms.png",
+    outPath: "ease/og/v2/terms.png",
   },
   {
     product: "ease",
     type: "legal",
     query: "title=Cookie%20Policy&meta=Updated%20Dec%202026",
-    outPath: "ease/og/v1/cookies.png",
+    outPath: "ease/og/v2/cookies.png",
   },
-  { product: "satisium", type: "home", query: "", outPath: "brand/og/v1/home.png" },
+  { product: "satisium", type: "home", query: "", outPath: "brand/og/v2/home.png" },
 ];
 
 const PNG_MAGIC = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
