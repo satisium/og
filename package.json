@@ -1,0 +1,23 @@
+{
+  "name": "@satisium/og",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "sync:ecosystem": "node scripts/sync-ecosystem.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "dev": "wrangler dev"
+  },
+  "dependencies": {
+    "@cf-wasm/resvg": "0.5.1",
+    "@cf-wasm/satori": "0.6.0"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20250601.0",
+    "@types/node": "^22.0.0",
+    "typescript": "5.9.3",
+    "vitest": "^3.2.0",
+    "wrangler": "4.177.0"
+  }
+}
