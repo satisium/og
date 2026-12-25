@@ -13,7 +13,7 @@ export const CARD_PADDING = "60px 64px";
 
 export const TEXT_PRIMARY = "#f8f8f8";
 export const TEXT_MUTED = "#8f8f8f";
-export const HAIRLINE_DIVIDER = "rgba(255, 255, 255, 0.22)";
+export const HAIRLINE_DIVIDER = "rgba(255, 255, 255, 0.38)";
 export const BRAND_VERMILLION = "#f2470c";
 export const MARKETPLACE_OCHRE = "#DDA13A";
 export const ORG_DEFAULT_HEADLINE = "Code-native design engineering tools";

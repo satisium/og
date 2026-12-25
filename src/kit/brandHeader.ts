@@ -46,62 +46,53 @@ export function brandHeader(
 ): VNode {
   const makerPrefix = getMakerPrefix(entry);
 
-  const logoAndName = h(
-    "div",
+  const icon = iconDataUri
+    ? h("img", {
+        src: iconDataUri,
+        width: 58,
+        height: 58,
+        style: { width: "58px", height: "58px", borderRadius: "14px" },
+      })
+    : h("div", {
+        style: {
+          width: "58px",
+          height: "58px",
+          borderRadius: "14px",
+          backgroundColor: getFrameColor(entry),
+        },
+      });
+
+  const nameSpan = h(
+    "span",
     {
       style: {
-        display: "flex",
-        flexDirection: "row",
-        alignItems: "center",
-        gap: "20px",
+        color: TEXT_PRIMARY,
+        fontSize: FONT_SIZE_HEADER,
+        fontWeight: 700,
+        letterSpacing: "-0.03em",
+        lineHeight: 1,
       },
     },
-    iconDataUri
-      ? h("img", {
-          src: iconDataUri,
-          width: 58,
-          height: 58,
-          style: { width: "58px", height: "58px", borderRadius: "14px" },
-        })
-      : h("div", {
-          style: {
-            width: "58px",
-            height: "58px",
-            borderRadius: "14px",
-            backgroundColor: getFrameColor(entry),
-          },
-        }),
-    h(
-      "span",
-      {
-        style: {
-          color: TEXT_PRIMARY,
-          fontSize: FONT_SIZE_HEADER,
-          fontWeight: 700,
-          letterSpacing: "-0.03em",
-          lineHeight: 1,
-        },
-      },
-      getDisplayName(entry),
-    ),
+    getDisplayName(entry),
   );
 
-  const left = makerPrefix
+  // Pure-text row (NO <img> inside) so Satori/Yoga aligns baselines mathematically at 0px drift.
+  const textLockup = makerPrefix
     ? h(
         "div",
         {
           style: {
             display: "flex",
             flexDirection: "row",
-            alignItems: "center",
+            alignItems: "baseline",
             gap: "24px",
           },
         },
-        logoAndName,
+        nameSpan,
         h("div", {
           style: {
             width: "2px",
-            height: "28px",
+            height: "21px",
             backgroundColor: HAIRLINE_DIVIDER,
             borderRadius: "1px",
           },
@@ -112,7 +103,7 @@ export function brandHeader(
             style: {
               display: "flex",
               flexDirection: "row",
-              alignItems: "center",
+              alignItems: "baseline",
               gap: "8px",
             },
           },
@@ -144,7 +135,21 @@ export function brandHeader(
           ),
         ),
       )
-    : logoAndName;
+    : nameSpan;
+
+  const left = h(
+    "div",
+    {
+      style: {
+        display: "flex",
+        flexDirection: "row",
+        alignItems: "center",
+        gap: "20px",
+      },
+    },
+    icon,
+    textLockup,
+  );
 
   return h(
     "div",
