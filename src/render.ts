@@ -2,13 +2,11 @@ import { satori, type VNode as SatoriVNode } from "@cf-wasm/satori";
 import { Resvg } from "@cf-wasm/resvg";
 import { OG_HEIGHT, OG_WIDTH } from "./kit/tokens.js";
 import type { SatoriFontConfig } from "./kit/fonts.js";
-import type { AssetLoader } from "./kit/assets.js";
+import type { IconResolver } from "./kit/icons.js";
 import type { ValidatedOgRequest } from "./kit/validate.js";
 import { framedFrame } from "./frames/framed.js";
-import { splitFrame } from "./frames/split.js";
 import { homeTemplate } from "./templates/home.js";
-import { detailTemplate } from "./templates/detail.js";
-import { editorialTemplate } from "./templates/editorial.js";
+import { legalTemplate } from "./templates/legal.js";
 
 export interface RenderResult {
   png: Uint8Array;
@@ -18,30 +16,15 @@ export interface RenderResult {
 export async function renderOgPng(
   req: ValidatedOgRequest,
   fonts: SatoriFontConfig[],
-  assetLoader: AssetLoader,
+  resolveIcon: IconResolver,
 ): Promise<RenderResult> {
-  const iconDataUri =
-    (await assetLoader(req.entry.iconUrl)) ??
-    (req.entry.fallbackIconUrl !== req.entry.iconUrl
-      ? await assetLoader(req.entry.fallbackIconUrl)
-      : null);
+  const iconDataUri = resolveIcon(req.entry);
+  const content =
+    req.type === "legal"
+      ? legalTemplate(req, iconDataUri)
+      : homeTemplate(req, iconDataUri);
 
-  const previewImageDataUri =
-    req.frame === "split" && req.image ? await assetLoader(req.image) : null;
-
-  let content;
-  if (req.type === "detail") {
-    content = detailTemplate(req, iconDataUri);
-  } else if (req.type === "editorial") {
-    content = editorialTemplate(req, iconDataUri);
-  } else {
-    content = homeTemplate(req, iconDataUri);
-  }
-
-  const root =
-    req.frame === "split"
-      ? splitFrame(req.entry, content, previewImageDataUri)
-      : framedFrame(req.entry, content);
+  const root = framedFrame(req.entry, content);
 
   const svg = await satori(root as unknown as SatoriVNode, {
     width: OG_WIDTH,

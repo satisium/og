@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { validateOgRequest } from "../src/kit/validate.js";
 import { fetchAsDataUri, MAX_ASSET_BYTES } from "../src/kit/assets.js";
+import { createIconResolver } from "../src/kit/icons.js";
 import { getEntry } from "../src/kit/ecosystem.js";
 import { buildFonts } from "../src/kit/fonts.js";
 import {
@@ -12,28 +13,45 @@ import {
   CARD_PADDING,
   CARD_RADIUS,
   CARD_SHADOW,
+  FONT_SIZE_LEGAL_TITLE,
+  FONT_SIZE_MAKER,
+  FONT_SIZE_META,
   FRAME_PADDING,
+  HAIRLINE_DIVIDER,
   MAX_OG_BYTES,
   MIN_OG_BYTES,
   OG_HEIGHT,
   OG_WIDTH,
+  ORG_DEFAULT_HEADLINE,
   ORG_DEFAULT_TAGLINE,
 } from "../src/kit/tokens.js";
 import { framedFrame } from "../src/frames/framed.js";
 import { homeTemplate } from "../src/templates/home.js";
-import { detailTemplate } from "../src/templates/detail.js";
+import { legalTemplate } from "../src/templates/legal.js";
 import { renderOgPng } from "../src/render.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const fontsDir = path.resolve(__dirname, "../src/fonts");
-const mediumBuf = fs.readFileSync(path.join(fontsDir, "PlusJakartaSans-Medium.ttf"));
-const boldBuf = fs.readFileSync(path.join(fontsDir, "PlusJakartaSans-Bold.ttf"));
+const brandDir = path.resolve(__dirname, "../src/assets/brand");
+
+function readAb(filePath: string): ArrayBuffer {
+  const b = fs.readFileSync(filePath);
+  return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength);
+}
+
 const fonts = buildFonts(
-  mediumBuf.buffer.slice(mediumBuf.byteOffset, mediumBuf.byteOffset + mediumBuf.byteLength),
-  boldBuf.buffer.slice(boldBuf.byteOffset, boldBuf.byteOffset + boldBuf.byteLength),
+  readAb(path.join(fontsDir, "PlusJakartaSans-Medium.ttf")),
+  readAb(path.join(fontsDir, "PlusJakartaSans-Bold.ttf")),
 );
 
-const nullLoader = async () => null;
+const iconFiles: Record<string, ArrayBuffer> = {};
+for (const name of fs.readdirSync(brandDir)) {
+  if (name.endsWith(".png")) {
+    iconFiles[name] = readAb(path.join(brandDir, name));
+  }
+}
+const resolveIcon = createIconResolver(iconFiles);
+
 const PNG_MAGIC = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 
 function readIhdr(png: Uint8Array): { width: number; height: number } {
@@ -48,23 +66,27 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe("validateOgRequest", () => {
+describe("validateOgRequest (strict approved-only allowlist)", () => {
   it("rejects unknown product with 404", () => {
     const res = validateOgRequest("evil", "home", new URLSearchParams());
     expect(res.ok).toBe(false);
     if (!res.ok) expect(res.status).toBe(404);
   });
 
-  it("rejects unknown template type with 404", () => {
-    const res = validateOgRequest("ease", "banner", new URLSearchParams());
-    expect(res.ok).toBe(false);
-    if (!res.ok) expect(res.status).toBe(404);
+  it("rejects unapproved/deferred types with 404", () => {
+    for (const type of ["detail", "collection", "editorial", "release", "banner"]) {
+      const res = validateOgRequest("ease", type, new URLSearchParams());
+      expect(res.ok, `should reject ${type}`).toBe(false);
+      if (!res.ok) expect(res.status).toBe(404);
+    }
   });
 
-  it("rejects invalid frame with 400", () => {
-    const res = validateOgRequest("ease", "home", new URLSearchParams("frame=full-bleed"));
-    expect(res.ok).toBe(false);
-    if (!res.ok) expect(res.status).toBe(400);
+  it("rejects unapproved frames with 400", () => {
+    for (const frame of ["split", "full-bleed", "minimal"]) {
+      const res = validateOgRequest("ease", "home", new URLSearchParams(`frame=${frame}`));
+      expect(res.ok, `should reject ${frame}`).toBe(false);
+      if (!res.ok) expect(res.status).toBe(400);
+    }
   });
 
   it("rejects ALL full URLs, protocol-relative URLs, leading slashes, traversal, backslashes, and non-images", () => {
@@ -91,23 +113,10 @@ describe("validateOgRequest", () => {
     }
   });
 
-  it("accepts relative image path and resolves against https://assets.satisium.com/", () => {
-    const res = validateOgRequest(
-      "ease",
-      "home",
-      new URLSearchParams("frame=split&image=ease/readme/ease-app-dark.png"),
-    );
-    expect(res.ok).toBe(true);
-    if (res.ok) {
-      expect(res.value.frame).toBe("split");
-      expect(res.value.image).toBe("https://assets.satisium.com/ease/readme/ease-app-dark.png");
-    }
-  });
-
   it("clamps overly long title and strips control chars", () => {
     const res = validateOgRequest(
       "ease",
-      "detail",
+      "legal",
       new URLSearchParams(`title=${encodeURIComponent("A\nB\t" + "X".repeat(120))}`),
     );
     expect(res.ok).toBe(true);
@@ -115,6 +124,20 @@ describe("validateOgRequest", () => {
       expect(res.value.title!.length).toBeLessThanOrEqual(80);
       expect(res.value.title).not.toMatch(/[\n\t]/);
     }
+  });
+});
+
+describe("bundled local brand icons", () => {
+  it("resolves product, marketplace, org, and group fallback locally with zero HTTP", () => {
+    expect(Object.keys(iconFiles).length).toBe(9);
+    const easeUri = resolveIcon(getEntry("ease")!);
+    const uiUri = resolveIcon(getEntry("ui")!);
+    const chartsUri = resolveIcon(getEntry("charts")!);
+    const buildGroupFallback = `data:image/png;base64,${Buffer.from(iconFiles["group-build-192.png"]).toString("base64")}`;
+    expect(easeUri?.startsWith("data:image/png;base64,")).toBe(true);
+    expect(uiUri?.startsWith("data:image/png;base64,")).toBe(true);
+    expect(uiUri).not.toBe(buildGroupFallback);
+    expect(chartsUri).toBe(buildGroupFallback);
   });
 });
 
@@ -148,8 +171,8 @@ describe("fetchAsDataUri security guards", () => {
   });
 });
 
-describe("exact reference geometry & minimalism contract", () => {
-  it("framedFrame uses ONE solid color, 40px padding, 32px radius, 4px white/25 border, shadow, 64px padding", () => {
+describe("final refined geometry (24px gutter, borderless, 22px gap)", () => {
+  it("framedFrame uses 24px gutter, explicit 1152x582 borderless matte card, tightened shadow", () => {
     const ease = getEntry("ease")!;
     const tree = framedFrame(ease, { type: "div", props: {} });
     const outerStyle = tree.props.style as Record<string, unknown>;
@@ -158,6 +181,8 @@ describe("exact reference geometry & minimalism contract", () => {
 
     const inner = tree.props.children as { type: string; props: Record<string, unknown> };
     const innerStyle = inner.props.style as Record<string, unknown>;
+    expect(innerStyle.width).toBe("1152px");
+    expect(innerStyle.height).toBe("582px");
     expect(innerStyle.backgroundColor).toBe(CARD_BG);
     expect(innerStyle.borderRadius).toBe(CARD_RADIUS);
     expect(innerStyle.border).toBe(CARD_BORDER);
@@ -165,66 +190,68 @@ describe("exact reference geometry & minimalism contract", () => {
     expect(innerStyle.padding).toBe(CARD_PADDING);
   });
 
-  it("homeTemplate matches exact bottom attribution & hides defaultTagline", () => {
-    const easeReq = validateOgRequest("ease", "home", new URLSearchParams());
-    expect(easeReq.ok).toBe(true);
-    if (!easeReq.ok) return;
-    const easeJson = JSON.stringify(homeTemplate(easeReq.value, null));
-    expect(easeJson).toContain("Ease");
-    expect(easeJson).toContain("A tool by");
-    expect(easeJson).toContain("Satisium");
-    expect(easeJson).not.toContain(easeReq.value.entry.defaultTagline);
-
-    const orgReq = validateOgRequest("satisium", "home", new URLSearchParams());
-    expect(orgReq.ok).toBe(true);
-    if (!orgReq.ok) return;
-    const orgJson = JSON.stringify(homeTemplate(orgReq.value, null));
-    expect(orgJson).toContain('"Satisium"');
-    expect(orgJson).not.toContain('"SATISIUM"');
-    expect(orgJson).toContain(ORG_DEFAULT_TAGLINE);
+  it("homeTemplate places hairline + 'A tool by Satisium' in header once & headline bottom-left", () => {
+    const req = validateOgRequest("ease", "home", new URLSearchParams());
+    expect(req.ok).toBe(true);
+    if (!req.ok) return;
+    const json = JSON.stringify(homeTemplate(req.value, null));
+    expect(json).toContain(HAIRLINE_DIVIDER);
+    expect(json).toContain(FONT_SIZE_MAKER);
+    expect(json).toContain("Easing & spring physics playground");
+    expect(json.match(/A tool by/g)?.length).toBe(1);
   });
 
-  it("detailTemplate omits defaultTagline and pill chips", () => {
+  it("homeTemplate org card uses locked headline + 'Everything is Code' tagline (no 'Context is Premium')", () => {
+    const req = validateOgRequest("satisium", "home", new URLSearchParams());
+    expect(req.ok).toBe(true);
+    if (!req.ok) return;
+    const json = JSON.stringify(homeTemplate(req.value, null));
+    expect(json).not.toContain("A tool by");
+    expect(json).not.toContain("Context is Premium");
+    expect(json).toContain(ORG_DEFAULT_HEADLINE);
+    expect(json).toContain(ORG_DEFAULT_TAGLINE);
+  });
+
+  it("legalTemplate omits top-right 'Legal' label by default and uses 22px gap", () => {
     const req = validateOgRequest(
       "ease",
-      "detail",
-      new URLSearchParams("eyebrow=Tool&title=Cubic-Bezier%20Playground&meta=CSS%20linear()"),
+      "legal",
+      new URLSearchParams("title=Cookie%20Policy&meta=Updated%20Dec%202026"),
     );
     expect(req.ok).toBe(true);
     if (!req.ok) return;
-    const json = JSON.stringify(detailTemplate(req.value, null));
-    expect(json).toContain("Ease");
-    expect(json).toContain("Tool");
-    expect(json).toContain("Cubic-Bezier Playground");
-    expect(json).not.toContain(req.value.entry.defaultTagline);
-    expect(json).not.toContain("999px");
+    const json = JSON.stringify(legalTemplate(req.value, null));
+    expect(json).not.toContain('"Legal"');
+    expect(json).toContain(FONT_SIZE_LEGAL_TITLE);
+    expect(json).toContain(FONT_SIZE_META);
+    expect(json).toContain('"gap":"22px"');
+    expect(json).toContain("Cookie Policy");
+    expect(json).toContain("Updated Dec 2026");
   });
 });
 
-describe("renderOgPng (1200x630, > 15 KB anti-vanished-text guard, < 250 KB)", () => {
+describe("renderOgPng (bundled icons, 1200x630, 15 KB < size < 250 KB)", () => {
   const cases: Array<{ label: string; product: string; type: string; query: string }> = [
-    { label: "satisium/home", product: "satisium", type: "home", query: "" },
     { label: "ease/home", product: "ease", type: "home", query: "" },
-    { label: "ui/home", product: "ui", type: "home", query: "" },
-    { label: "marketplace/home", product: "marketplace", type: "home", query: "" },
     {
-      label: "ease/detail",
+      label: "ease/legal (Privacy)",
       product: "ease",
-      type: "detail",
-      query: "eyebrow=Tool&title=Cubic-Bezier%20Playground&meta=CSS%20linear()",
+      type: "legal",
+      query: "title=Privacy%20Policy&meta=Updated%20Dec%202026",
     },
     {
-      label: "ease/editorial",
+      label: "ease/legal (Terms)",
       product: "ease",
-      type: "editorial",
-      query: "eyebrow=Changelog&title=Ease%20v1.3%20Spring%20Physics&meta=Dec%202026",
+      type: "legal",
+      query: "title=Terms%20of%20Service&meta=Updated%20Dec%202026",
     },
     {
-      label: "ease/home (split)",
+      label: "ease/legal (Cookies)",
       product: "ease",
-      type: "home",
-      query: "frame=split&image=ease/readme/ease-app-dark.png",
+      type: "legal",
+      query: "title=Cookie%20Policy&meta=Updated%20Dec%202026",
     },
+    { label: "satisium/home", product: "satisium", type: "home", query: "" },
   ];
 
   for (const c of cases) {
@@ -233,7 +260,7 @@ describe("renderOgPng (1200x630, > 15 KB anti-vanished-text guard, < 250 KB)", (
       expect(validated.ok).toBe(true);
       if (!validated.ok) return;
 
-      const { png } = await renderOgPng(validated.value, fonts, nullLoader);
+      const { png } = await renderOgPng(validated.value, fonts, resolveIcon);
       console.log(`PNG_SIZE ${c.label}: ${png.byteLength} bytes`);
       expect(Array.from(png.subarray(0, 8))).toEqual(PNG_MAGIC);
 
