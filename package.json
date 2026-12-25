@@ -7,7 +7,8 @@
     "sync:ecosystem": "node scripts/sync-ecosystem.mjs",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "dev": "wrangler dev"
+    "dev": "wrangler dev",
+    "export:static": "tsx scripts/export-static.ts"
   },
   "dependencies": {
     "@cf-wasm/resvg": "0.5.1",
@@ -16,6 +17,7 @@
   "devDependencies": {
     "@cloudflare/workers-types": "^4.20250601.0",
     "@types/node": "^22.0.0",
+    "tsx": "^4.23.16",
     "typescript": "5.9.3",
     "vitest": "^3.2.0",
     "wrangler": "4.177.0"
